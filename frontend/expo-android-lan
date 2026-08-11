@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# expo-android-lan: levanta Expo en modo LAN para emuladores y dispositivos físicos en la red
+set -e
+
+GREEN='\033[0;32m'; CYAN='\033[0;36m'; YELLOW='\033[1;33m'; NC='\033[0m'
+
+if [ -s "$HOME/.nvm/nvm.sh" ]; then
+  export NVM_DIR="$HOME/.nvm"
+  source "$NVM_DIR/nvm.sh"
+fi
+
+export ADB_SERVER_SOCKET="${ADB_SERVER_SOCKET:-tcp:127.0.0.1:5037}"
+
+if [ -z "$ANDROID_HOME" ] && [ -d "/mnt/c/Users/frank/AppData/Local/Android/Sdk" ]; then
+  export ANDROID_HOME="/mnt/c/Users/frank/AppData/Local/Android/Sdk"
+  export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/tools:$ANDROID_HOME/tools/bin:$ANDROID_HOME/emulator:$PATH"
+fi
+
+echo -e "${CYAN}╔══════════════════════════════════════════════╗${NC}"
+echo -e "${CYAN}║  Expo → Android LAN Launcher (WSL2 / Red)   ║${NC}"
+echo -e "${CYAN}╚══════════════════════════════════════════════╝${NC}"
+echo -e "${GREEN}[ADB]${NC}  Servidor ADB: ${ADB_SERVER_SOCKET}"
+echo -e "${GREEN}[ADB]${NC}  Dispositivos:"
+adb devices 2>/dev/null || echo -e "${YELLOW}  ⚠ No conectado. Inicia el servidor ADB en Windows primero.${NC}"
+echo ""
+
+TARGET="${1:-.}"
+echo -e "${GREEN}[EXPO]${NC} Directorio: $(realpath $TARGET)"
+cd "$TARGET"
+
+# In WSL mirrored networking, Expo must advertise the Wi-Fi address that both
+# the Android emulator and a physical phone can reach.
+LAN_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "src") { print $(i + 1); exit }}')"
+if [ -z "$LAN_IP" ]; then
+  echo -e "${YELLOW}[LAN]${NC} No se pudo detectar la IP Wi-Fi para Expo."
+  exit 1
+fi
+export REACT_NATIVE_PACKAGER_HOSTNAME="$LAN_IP"
+
+echo -e "${GREEN}[LAN]${NC} Metro se anunciará como: http://${LAN_IP}:8081"
+echo -e "${YELLOW}[LAN]${NC} Mantén esta terminal abierta mientras pruebas ambos dispositivos."
+echo -e "${YELLOW}[LAN]${NC} Si Windows pregunta por Node/Expo, permite redes privadas y públicas locales."
+echo -e "${GREEN}[ADB]${NC} Configurando reenvíos de puerto (adb reverse)..."
+adb reverse tcp:8081 tcp:8081 || true
+adb reverse tcp:2323 tcp:2323 || true
+echo -e "${GREEN}[EXPO]${NC} Iniciando servidor Metro en modo LAN (--host lan)..."
+exec npx expo start --host lan --port 8081 --android

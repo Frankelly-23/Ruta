@@ -1,0 +1,77 @@
+# Dependencies
+**/node_modules/
+
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/*firebase-adminsdk*.json
+**/service-account*.json
+**/google-services.json
+**/GoogleService-Info.plist
+*.pem
+*.key
+*.p12
+
+# Expo and React Native generated files
+**/.expo/
+**/.expo-shared/
+frontend/android/
+frontend/ios/
+
+# Android and Gradle build artifacts
+**/.gradle/
+**/build/
+**/captures/
+**/local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.keystore
+*.jks
+
+# iOS build artifacts
+**/Pods/
+**/DerivedData/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+
+# Test, coverage, caches and logs
+coverage/
+.nyc_output/
+*.lcov
+.eslintcache
+.parcel-cache/
+.turbo/
+.cache/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Operating-system and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*:Zone.Identifier
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+
+# Local work material; curated README screenshots live in /imagenes and are tracked.
+proyecto/
+scratch/
+output/
+**/plan.md
+desing.md
+skills.md
+prompts/
+setup.sh
+config.js
+expo-android
+*.html

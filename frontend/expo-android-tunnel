@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# expo-android-tunnel: makes both Metro and the local API available to Expo Go
+# on an emulator and physical phones without opening WSL LAN ports.
+set -e
+
+# npm --prefix sets npm_config_prefix for the lifecycle process, which NVM
+# intentionally rejects. Node is already initialized when launched by npm.
+if [ -z "${npm_lifecycle_event:-}" ] && [ -s "$HOME/.nvm/nvm.sh" ]; then
+  export NVM_DIR="$HOME/.nvm"
+  source "$NVM_DIR/nvm.sh"
+fi
+
+export ADB_SERVER_SOCKET="${ADB_SERVER_SOCKET:-tcp:127.0.0.1:5037}"
+
+if [ -z "$ANDROID_HOME" ] && [ -d "/mnt/c/Users/frank/AppData/Local/Android/Sdk" ]; then
+  export ANDROID_HOME="/mnt/c/Users/frank/AppData/Local/Android/Sdk"
+  export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/tools:$ANDROID_HOME/tools/bin:$ANDROID_HOME/emulator:$PATH"
+fi
+
+TARGET="${1:-.}"
+cd "$TARGET"
+
+FRONTEND_DIR="$(pwd)"
+PROJECT_DIR="$(cd "$FRONTEND_DIR/.." && pwd)"
+
+if [ ! -f "$PROJECT_DIR/docker-compose.yml" ]; then
+  echo "Could not find docker-compose.yml in $PROJECT_DIR."
+  exit 1
+fi
+
+if docker compose version >/dev/null 2>&1; then
+  COMPOSE_COMMAND=(docker compose)
+elif command -v docker-compose >/dev/null 2>&1; then
+  COMPOSE_COMMAND=(docker-compose)
+else
+  echo "Docker Compose is required but neither 'docker compose' nor 'docker-compose' was found."
+  exit 1
+fi
+
+echo "Starting the backend with Docker Compose..."
+"${COMPOSE_COMMAND[@]}" -f "$PROJECT_DIR/docker-compose.yml" up -d --build backend
+
+echo "Waiting for the backend health check..."
+BACKEND_READY=""
+for _ in $(seq 1 60); do
+  if curl --connect-timeout 2 --silent --fail http://127.0.0.1:2323/health >/dev/null; then
+    BACKEND_READY="yes"
+    break
+  fi
+  sleep 1
+done
+
+if [ -z "$BACKEND_READY" ]; then
+  echo "The backend did not become healthy at http://127.0.0.1:2323/health."
+  "${COMPOSE_COMMAND[@]}" -f "$PROJECT_DIR/docker-compose.yml" logs --tail 50 backend
+  exit 1
+fi
+
+echo "Backend is ready."
+
+TUNNEL_LOG="$(mktemp)"
+TUNNEL_PID=""
+
+cleanup() {
+  if [ -n "$TUNNEL_PID" ] && kill -0 "$TUNNEL_PID" 2>/dev/null; then
+    kill "$TUNNEL_PID" 2>/dev/null || true
+    wait "$TUNNEL_PID" 2>/dev/null || true
+  fi
+  rm -f "$TUNNEL_LOG"
+}
+trap cleanup EXIT INT TERM
+
+echo "Creating reliable public tunnels for the API and Metro..."
+TUNNEL_NAME="carrito-$(date +%s)-$$"
+node ./scripts/start-dev-tunnels.cjs "$TUNNEL_NAME" >"$TUNNEL_LOG" 2>&1 &
+TUNNEL_PID="$!"
+
+API_BASE_URL=""
+METRO_BASE_URL=""
+for _ in $(seq 1 45); do
+  API_BASE_URL="$(sed -n 's/^API_URL=//p' "$TUNNEL_LOG" | head -n 1)"
+  METRO_BASE_URL="$(sed -n 's/^METRO_URL=//p' "$TUNNEL_LOG" | head -n 1)"
+  if [ -n "$API_BASE_URL" ] && [ -n "$METRO_BASE_URL" ]; then
+    break
+  fi
+  if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+
+if [ -z "$API_BASE_URL" ] || [ -z "$METRO_BASE_URL" ]; then
+  echo "Could not create the development tunnels:"
+  cat "$TUNNEL_LOG"
+  exit 1
+fi
+
+echo "Verifying the API through its public URL..."
+PUBLIC_API_READY=""
+for _ in $(seq 1 20); do
+  if curl --connect-timeout 5 --max-time 10 --silent --fail "$API_BASE_URL/health" >/dev/null; then
+    PUBLIC_API_READY="yes"
+    break
+  fi
+  sleep 1
+done
+
+if [ -z "$PUBLIC_API_READY" ]; then
+  echo "The API tunnel was created but is not publicly reachable: $API_BASE_URL"
+  cat "$TUNNEL_LOG"
+  exit 1
+fi
+
+export EXPO_PUBLIC_API_URL="$API_BASE_URL"
+export EXPO_PACKAGER_PROXY_URL="$METRO_BASE_URL"
+echo "API tunnel: $EXPO_PUBLIC_API_URL"
+echo "Metro tunnel: $EXPO_PACKAGER_PROXY_URL"
+echo "Expo tunnel launcher"
+echo "The QR code and backend API will work from the emulator and physical phones."
+echo "Keep this terminal open while testing."
+
+if command -v adb >/dev/null 2>&1 && adb get-state >/dev/null 2>&1; then
+  echo "Restarting Expo Go to clear stale native font and icon registrations..."
+  adb shell am force-stop host.exp.exponent >/dev/null 2>&1 || true
+fi
+
+npx expo start --localhost --android --clear

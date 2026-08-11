@@ -1,0 +1,26 @@
+RF-01: El sistema debe permitir a los pasajeros crear una cuenta utilizando su correo electrónico o número telefónico, capturando nombre, apellido y ciudad.
+
+RF-02: El sistema debe permitir registrar a los choferes, asociándose a una ruta interurbana específica y a un vehículo placa de la guagua o carro público.
+
+RF-03: El sistema debe mostrar el balance disponible en la billetera y el registro cronológico de los pasajes cobrados o pagados.
+
+RF-04: El sistema debe permitir al pasajero recargar fondos en su billetera digital mediante pago con tarjetas de crédito/débito.
+
+RF-05: El sistema debe generar un código QR dinámico en la app del pasajero que almacene su token de billetera firmado digitalmente, permitiendo su lectura.
+
+RF-06: La aplicación del chofer debe permitir escanear el código QR del pasajero para efectuar el débito automático de la tarifa establecida para esa ruta interurbana.
+
+RF-07: El sistema debe almacenar localmente en el dispositivo del chofer los cobros realizados sin internet y sincronizarlos automáticamente con el servidor central en cuanto el dispositivo recupere la conectividad.
+
+RF-08: La aplicación del chofer debe recolectar y enviar continuamente las coordenadas geográficas del vehículo al servidor central mientras se encuentre en su turno de ruta activa.
+
+RF-09: El sistema debe desplegar en la app del pasajero un mapa que muestre la ubicación en tiempo real de las guaguas y carros públicos en movimiento en La Romana y San Pedro de Macorís.
+
+RF-10: El sistema debe permitir al usuario seleccionar una ruta de transporte para visualizar su trazado en el mapa, los puntos de parada autorizados y los horarios programados.
+
+RF-11: El sistema debe calcular y mostrar al pasajero el tiempo aproximado en minutos que tardará el transporte más cercano en llegar a su parada seleccionada.
+
+RF-12: La aplicación del chofer debe permitir enviar notificaciones rápidas en caso de retrasos, averías mecánicas, huelgas o congestión severa en la vía.
+
+RF-13: El sistema debe despachar alertas automáticas a los pasajeros que tengan seleccionada o guardada como favorita una ruta que presente retrasos o desvíos imprevistos.
+arquiterctura y tecnologias para lograr eso de la manera mas rapida y simple, no lo quiero perfecto no lo quiero escalable por ahora I just want it to work
